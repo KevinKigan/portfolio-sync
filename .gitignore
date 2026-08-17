@@ -26,3 +26,5 @@ Thumbs.db
 
 # Node
 *node_modules
+
+actual-bridge/cache/*

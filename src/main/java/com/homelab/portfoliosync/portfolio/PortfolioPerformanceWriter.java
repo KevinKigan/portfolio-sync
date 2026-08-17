@@ -119,39 +119,6 @@ public class PortfolioPerformanceWriter {
             WriterUtils.addNewActualBudgetSync(actualBudgetSyncList, assets, actualAccountsResponse);
         }
 
-        // for (Security asset : assets.values()) {
-        // AssetHistory assetHistory = actualBudgetSyncList.stream()
-        // .filter(history -> Objects.equals(history.get(), asset.isin()))
-        // .findFirst()
-        // .orElseGet(() -> WriterUtils.addNewAssetHistory(asset, assetHistoryList));
-
-        // WriterUtils.addNewAssetMonthlySnapshot(asset, assetHistory);
-        // }
-        /*
-         * 1. Leer actual-budget-sync.json
-         * 2. Obtener List<ActualBudgetSync>
-         * 3. Crear un nuevo ActualBudgetSync para esta ejecución
-         * 4. Para cada cuenta que queremos sincronizar:
-         * - obtener portfolioValue desde PP
-         * - obtener actualBefore desde Actual Budget
-         * - calcular adjustment
-         * - calcular actualAfter
-         * - crear ActualBudgetAccountSync
-         * - añadirlo al nuevo ActualBudgetSync
-         * 5. Añadir ese ActualBudgetSync a la lista histórica
-         * 6. Guardar de nuevo el JSON
-         * 
-         * ActualBudgetSyncFile
-         * └── syncs existentes
-         * ├── julio
-         * ├── agosto
-         * └── NUEVA_SYNC
-         * ├── TR - ETF
-         * ├── MyInvestor - Inversiones
-         * ├── TR - Fondo Emergencia
-         * └── MyInvestor - Fondo Emergencia
-         */
-
         try {
             mapper.writerWithDefaultPrettyPrinter()
                     .writeValue(filePath.toFile(), actualBudgetSyncFile);
@@ -171,7 +138,7 @@ public class PortfolioPerformanceWriter {
             assetHistoryFile = mapper.readValue(path.toFile(), AssetHistoryFile.class);
             final String EQUALS_STR = new String("=".repeat(50));
             final String NEW_LINE = new String("\n");
-            StringBuilder loggerInfo = new StringBuilder(NEW_LINE).append(EQUALS_STR).append(NEW_LINE);
+            StringBuilder loggerInfo = new StringBuilder(NEW_LINE.repeat(3)).append(EQUALS_STR).append(NEW_LINE);
             BigDecimal globalPerformance = new BigDecimal(0);
             for (AssetHistory assetHistory : assetHistoryFile.getAssetHistory()) {
                 List<AssetMonthlySnapshot> snapshots = assetHistory.getAssetMonthlySnapshots();
@@ -191,6 +158,7 @@ public class PortfolioPerformanceWriter {
             loggerInfo.append("Global performance (No cripto): ").append(globalPerformance).append(" €")
                     .append(NEW_LINE);
             loggerInfo.append(EQUALS_STR);
+            loggerInfo.append(NEW_LINE.repeat(3));
             log.info(loggerInfo.toString());
         } catch (IOException e) {
             assetHistoryFile = new AssetHistoryFile();

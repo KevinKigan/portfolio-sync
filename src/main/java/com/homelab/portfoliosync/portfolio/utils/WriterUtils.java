@@ -8,11 +8,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
+import com.homelab.portfoliosync.portfolio.helpers.ActualBudgetHelper;
 import com.homelab.portfoliosync.portfolio.helpers.CurrencyConverter;
 import com.homelab.portfoliosync.portfolio.helpers.CurrencyConverterImpl;
 import com.homelab.portfoliosync.portfolio.model.Security;
 import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAccount;
 import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAccountsResponse;
+import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAdjustmentResponse;
 import com.homelab.portfoliosync.portfolio.model.enums.ExecutionMode;
 import com.homelab.portfoliosync.portfolio.model.enums.SyncStatus;
 import com.homelab.portfoliosync.portfolio.model.json.AssetsByAccount.Accounts;
@@ -76,6 +78,9 @@ public class WriterUtils {
             if (executionMode == ExecutionMode.PREVIEW) {
                 accountSync.setStatus(SyncStatus.PREVIEW);
             } else if (executionMode == ExecutionMode.APPLY) {
+                ActualBudgetHelper helper = new ActualBudgetHelper();
+                ActualAdjustmentResponse actualAdjustmentResponse = helper.buildAccountSync(
+                        actualAccount.id(), portfolioValue, YearMonth.now().minusMonths(-1));
                 accountSync.setStatus(SyncStatus.APPLIED);
             }
 
