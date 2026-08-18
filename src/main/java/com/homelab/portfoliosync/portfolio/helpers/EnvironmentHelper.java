@@ -8,10 +8,20 @@ import java.util.stream.Collectors;
 
 public final class EnvironmentHelper {
 
+    private static Map<String, String> environment;
+
     private EnvironmentHelper() {
     }
 
-    public static Map<String, String> readEnvironment(Path path) {
+    public static Map<String, String> readEnvironment() {
+        if (environment == null) {
+            environment = EnvironmentHelper.readEnvironment(Path.of(".env"));
+        }
+        return environment;
+
+    }
+
+    private static Map<String, String> readEnvironment(Path path) {
         try {
             return Files.readAllLines(path)
                     .stream()

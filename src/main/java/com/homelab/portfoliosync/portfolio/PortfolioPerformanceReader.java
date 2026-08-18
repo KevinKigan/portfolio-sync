@@ -17,7 +17,9 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import com.homelab.portfoliosync.portfolio.model.AccountTransaction;
+import com.homelab.portfoliosync.portfolio.commons.constants.GlobalConstants;
+import com.homelab.portfoliosync.portfolio.commons.constants.Messages;
+import com.homelab.portfoliosync.portfolio.commons.constants.XmlConstants;
 import com.homelab.portfoliosync.portfolio.model.InvestmentPortfolio;
 import com.homelab.portfoliosync.portfolio.model.Security;
 import com.homelab.portfoliosync.portfolio.utils.ReaderUtils;
@@ -39,8 +41,7 @@ public class PortfolioPerformanceReader {
      */
     public Document read(Path xmlPath) {
         if (!Files.exists(xmlPath)) {
-            throw new IllegalArgumentException(
-                    "No existe el fichero de Portfolio Performance: " + xmlPath);
+            throw new IllegalArgumentException(String.format(Messages.FILE_NOT_FOUND, xmlPath));
         }
 
         try {
@@ -56,8 +57,8 @@ public class PortfolioPerformanceReader {
             factory.setFeature(
                     "http://xml.org/sax/features/external-parameter-entities",
                     false);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, GlobalConstants.EMPTY);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, GlobalConstants.EMPTY);
 
             DocumentBuilder builder = factory.newDocumentBuilder();
 
@@ -67,9 +68,7 @@ public class PortfolioPerformanceReader {
             return document;
 
         } catch (Exception e) {
-            throw new IllegalStateException(
-                    "No se ha podido leer el XML de Portfolio Performance",
-                    e);
+            throw new IllegalStateException(String.format(Messages.FILE_NOT_FOUND, e));
         }
     }
 
@@ -82,8 +81,7 @@ public class PortfolioPerformanceReader {
      */
     public List<InvestmentPortfolio> findPortfolios(Document document, List<Security> securities,
             HashMap<Integer, Security> securityHash) {
-        NodeList investNodeList = document.getElementsByTagName("portfolio");
-
+        NodeList investNodeList = document.getElementsByTagName(XmlConstants.PORTFOLIO);
         List<InvestmentPortfolio> portfolios = new ArrayList<>();
 
         for (int i = 0; i < investNodeList.getLength(); i++) {
@@ -91,47 +89,54 @@ public class PortfolioPerformanceReader {
             if (node.getNodeType() != Node.ELEMENT_NODE) {
                 continue;
             }
-            Element investElement = (Element) node;
-            NodeList transactions = investElement.getElementsByTagName("transactions");
 
+            Element investElement = (Element) node;
+            NodeList transactions = investElement.getElementsByTagName(XmlConstants.TRANSACTIONS);
             Element element = (Element) transactions.item(0);
+
             if (element != null) {
-                NodeList transactionList = element.getElementsByTagName("portfolio-transaction");
-                // Añadir a un nuevo metodo
+                NodeList transactionList = element.getElementsByTagName(XmlConstants.PORTFOLIO_TRANSACTION);
                 for (int index = 0; index < transactionList.getLength(); index++) {
                     handlePortfolioTransaction(transactionList.item(index), securityHash);
                 }
 
-                String uuid = ReaderUtils.getDirectChildText(investElement, "uuid");
-                String name = ReaderUtils.getDirectChildText(investElement, "name");
+                String uuid = ReaderUtils.getDirectChildText(investElement, XmlConstants.UUID);
+                String name = ReaderUtils.getDirectChildText(investElement, XmlConstants.NAME);
                 if (name == null || name.isBlank()) {
                     continue;
                 }
-
                 portfolios.add(new InvestmentPortfolio(uuid, name));
             }
         }
         return portfolios;
-
     }
 
+    /**
+     * Actualiza el security correspondiente del securityHash con los shares
+     * obtenidos de las transacciones
+     * 
+     * @param transactionNode Nodo con las transacciones de un security
+     * @param securityHash    Hash con todos los securities
+     */
     private void handlePortfolioTransaction(Node transactionNode, HashMap<Integer, Security> securityHash) {
 
         Element transaction = (Element) transactionNode;
-        String shares = ReaderUtils.getDirectChildText(transaction, "shares");
-        String type = ReaderUtils.getDirectChildText(transaction, "type");
-        Element securityElement = ReaderUtils.getDirectChildElement(transaction, "security");
-        String security = "";
-        if (securityElement != null && securityElement.hasAttribute("reference")) {
-            security = securityElement.getAttribute("reference");
-            String[] securityItems = security.split("/");
+        String shares = ReaderUtils.getDirectChildText(transaction, XmlConstants.SHARES);
+        String type = ReaderUtils.getDirectChildText(transaction, XmlConstants.TYPE);
+        Element securityElement = ReaderUtils.getDirectChildElement(transaction, XmlConstants.SECURITY);
+        String security = null;
+        if (securityElement != null && securityElement.hasAttribute(XmlConstants.REFERENCE)) {
+            security = securityElement.getAttribute(XmlConstants.REFERENCE);
+            String[] securityItems = security.split(GlobalConstants.SLASH);
             security = securityItems[securityItems.length - 1];
             Integer securityIndex = ReaderUtils.getSecurityIndex(security);
             Security securityEntHash = securityHash.get(securityIndex);
             if (securityEntHash != null) {
                 BigDecimal sharesBD = switch (type) {
-                    case "BUY" -> securityEntHash.shares().add(BigDecimal.valueOf(Long.valueOf(shares), 8));
-                    case "SELL" -> securityEntHash.shares().subtract(BigDecimal.valueOf(Long.valueOf(shares), 8));
+                    case XmlConstants.BUY -> securityEntHash.shares()
+                            .add(BigDecimal.valueOf(Long.valueOf(shares), GlobalConstants.COMMA_SHIFT_PP));
+                    case XmlConstants.SELL -> securityEntHash.shares().subtract(BigDecimal.valueOf(Long.valueOf(shares),
+                            GlobalConstants.COMMA_SHIFT_PP));
                     default -> securityEntHash.shares();
                 };
                 securityHash.replace(securityIndex, ReaderUtils.buildSecurityChangingShares(securityEntHash, sharesBD));
@@ -146,7 +151,7 @@ public class PortfolioPerformanceReader {
      * @return Listado de securities encontrados
      */
     public List<Security> findSecurities(Document document) {
-        NodeList securityNodeList = document.getElementsByTagName("security");
+        NodeList securityNodeList = document.getElementsByTagName(XmlConstants.SECURITY);
 
         List<Security> securities = new ArrayList<>();
 
@@ -156,13 +161,14 @@ public class PortfolioPerformanceReader {
                 continue;
             }
             Element securityElement = (Element) node;
-            if (ReaderUtils.getDirectChildText(securityElement, "name") != null) {
-                String uuid = ReaderUtils.getDirectChildText(securityElement, "uuid");
-                String name = ReaderUtils.getDirectChildText(securityElement, "name");
-                String currency = ReaderUtils.getDirectChildText(securityElement, "currencyCode");
-                String isin = ReaderUtils.getDirectChildText(securityElement, "isin");
-                String ticker = ReaderUtils.getDirectChildText(securityElement, "tickerSymbol");
-                BigDecimal lastPrice = BigDecimal.valueOf(Long.valueOf(getLastPrice(securityElement)), 8);
+            if (ReaderUtils.getDirectChildText(securityElement, XmlConstants.NAME) != null) {
+                String uuid = ReaderUtils.getDirectChildText(securityElement, XmlConstants.UUID);
+                String name = ReaderUtils.getDirectChildText(securityElement, XmlConstants.NAME);
+                String currency = ReaderUtils.getDirectChildText(securityElement, XmlConstants.CURRENCY_CODE);
+                String isin = ReaderUtils.getDirectChildText(securityElement, XmlConstants.ISIN);
+                String ticker = ReaderUtils.getDirectChildText(securityElement, XmlConstants.TICKET_SYMBOL);
+                BigDecimal lastPrice = BigDecimal.valueOf(Long.valueOf(getLastPrice(securityElement)),
+                        GlobalConstants.COMMA_SHIFT_PP);
 
                 if (name == null || name.isBlank()) {
                     continue;
@@ -189,9 +195,9 @@ public class PortfolioPerformanceReader {
      * @return Last price recorded
      */
     private String getLastPrice(Element securityElement) {
-        Element pricesElement = ReaderUtils.getDirectChildElement(securityElement, "prices");
+        Element pricesElement = ReaderUtils.getDirectChildElement(securityElement, XmlConstants.PRICES);
         if (pricesElement != null) {
-            NodeList priceNodeList = pricesElement.getElementsByTagName("price");
+            NodeList priceNodeList = pricesElement.getElementsByTagName(XmlConstants.PRICE);
             Element lastPrice = (Element) priceNodeList.item(priceNodeList.getLength() - 1);
             return lastPrice.getAttribute("v");
         }
@@ -199,29 +205,30 @@ public class PortfolioPerformanceReader {
     }
 
     public void addSharesBySecurity(Document document, List<Security> securities) {
-        NodeList accountsNodeList = document.getElementsByTagName("accounts");
+        NodeList accountsNodeList = document.getElementsByTagName(XmlConstants.ACCOUNTS);
         Map<String, BigDecimal> sharesBySecurityUuid = new HashMap<>();
         List<Security> securitiesWithShares = new ArrayList<>();
         Set<String> processedPortfolioUuids = new HashSet<>();
         if (accountsNodeList.getLength() > 0) {
             Element accountsElement = (Element) accountsNodeList.item(0);
-            List<Element> accountElements = ReaderUtils.getDirectChildElements(accountsElement, "account");
+            List<Element> accountElements = ReaderUtils.getDirectChildElements(accountsElement, XmlConstants.ACCOUNT);
             for (Element element : accountElements) {
-                Element transactionsElement = ReaderUtils.getDirectChildElement(element, "transactions");
+                Element transactionsElement = ReaderUtils.getDirectChildElement(element, XmlConstants.TRANSACTIONS);
 
                 List<Element> accountTransactions = ReaderUtils.getDirectChildElements(transactionsElement,
-                        "account-transaction");
+                        XmlConstants.ACCOUNT_TRANSACTION);
                 int i = 0;
                 for (Element accountTransaction : accountTransactions) {
-                    if (accountTransaction.hasAttribute("reference")) {
+                    if (accountTransaction.hasAttribute(XmlConstants.REFERENCE)) {
                         continue;
                     }
                     i++;
-                    Element crossEntry = ReaderUtils.getDirectChildElement(accountTransaction, "crossEntry");
+                    Element crossEntry = ReaderUtils.getDirectChildElement(accountTransaction,
+                            XmlConstants.CROSS_ENTRY);
                     if (crossEntry == null)
                         continue;
-                    Element portfolioElement = ReaderUtils.getDirectChildElement(crossEntry, "portfolio");
-                    String portfolioUuid = ReaderUtils.getDirectChildText(portfolioElement, "uuid");
+                    Element portfolioElement = ReaderUtils.getDirectChildElement(crossEntry, XmlConstants.PORTFOLIO);
+                    String portfolioUuid = ReaderUtils.getDirectChildText(portfolioElement, XmlConstants.UUID);
 
                     /*
                      * El XML puede serializar el mismo portfolio dentro de
@@ -231,11 +238,11 @@ public class PortfolioPerformanceReader {
                         continue;
                     }
 
-                    String portfolioName = ReaderUtils.getDirectChildText(portfolioElement, "name");
+                    String portfolioName = ReaderUtils.getDirectChildText(portfolioElement, XmlConstants.NAME);
                     Element portfolioTransactionsElement = ReaderUtils.getDirectChildElement(portfolioElement,
-                            "transactions");
+                            XmlConstants.TRANSACTIONS);
                     List<Element> portfolioTransactions = ReaderUtils
-                            .getDirectChildElements(portfolioTransactionsElement, "portfolio-transaction");
+                            .getDirectChildElements(portfolioTransactionsElement, XmlConstants.PORTFOLIO_TRANSACTION);
 
                     for (Element portfolioTransaction : portfolioTransactions) {
 
@@ -243,22 +250,24 @@ public class PortfolioPerformanceReader {
                          * Igual que con account-transaction:
                          * algunas son solo referencias.
                          */
-                        if (portfolioTransaction.hasAttribute("reference")) {
+                        if (portfolioTransaction.hasAttribute(XmlConstants.REFERENCE)) {
                             continue;
                         }
 
-                        String type = ReaderUtils.getDirectChildText(portfolioTransaction, "type");
+                        String type = ReaderUtils.getDirectChildText(portfolioTransaction, XmlConstants.TYPE);
 
-                        String sharesRaw = ReaderUtils.getDirectChildText(portfolioTransaction, "shares");
+                        String sharesRaw = ReaderUtils.getDirectChildText(portfolioTransaction, XmlConstants.SHARES);
 
-                        Element securityElement = ReaderUtils.getDirectChildElement(portfolioTransaction, "security");
-                        String securityReference = securityElement.getAttribute("reference");
+                        Element securityElement = ReaderUtils.getDirectChildElement(portfolioTransaction,
+                                XmlConstants.SECURITY);
+                        String securityReference = securityElement.getAttribute(XmlConstants.REFERENCE);
                         Security security = ReaderUtils.resolveSecurity(securityReference, securities);
                         Long shares = Long.parseLong(sharesRaw);
-                        BigDecimal signedShares = BigDecimal.valueOf(Long.valueOf(shares), 8);
+                        BigDecimal signedShares = BigDecimal.valueOf(Long.valueOf(shares),
+                                GlobalConstants.COMMA_SHIFT_PP);
                         signedShares = switch (type) {
-                            case "BUY", "TRANSFER_IN" -> signedShares;
-                            case "SELL", "TRANSFER_OUT" -> signedShares.negate();
+                            case XmlConstants.BUY, XmlConstants.TRANSFER_IN -> signedShares;
+                            case XmlConstants.SELL, XmlConstants.TRANSFER_OUT -> signedShares.negate();
                             default -> new BigDecimal(0);
                         };
 
@@ -287,36 +296,32 @@ public class PortfolioPerformanceReader {
         }
     }
 
-    private List<AccountTransaction> getAllAccountTransactions(Element accountElement, List<Security> securities) {
-        List<AccountTransaction> accountTransactions = new ArrayList<>();
-        Element transactionsElement = ReaderUtils.getDirectChildElement(accountElement, "transactions");
+    // private List<AccountTransaction> getAllAccountTransactions(Element
+    // accountElement, List<Security> securities) {
+    // List<AccountTransaction> accountTransactions = new ArrayList<>();
+    // Element transactionsElement =
+    // ReaderUtils.getDirectChildElement(accountElement, XmlConstants.TRANSACTIONS);
 
-        if (transactionsElement == null) {
-            return accountTransactions;
-        }
+    // if (transactionsElement == null) {
+    // return accountTransactions;
+    // }
 
-        List<Element> transactionElements = ReaderUtils.getDirectChildElements(transactionsElement,
-                "account-transaction");
+    // List<Element> transactionElements =
+    // ReaderUtils.getDirectChildElements(transactionsElement,
+    // "account-transaction");
 
-        for (Element transactionElement : transactionElements) {
-            if (transactionElement.hasAttribute("reference"))
-                continue;
-            String date = ReaderUtils.getDirectChildText(transactionElement, "date");
-            String type = ReaderUtils.getDirectChildText(transactionElement, "type");
-            String amountRaw = ReaderUtils.getDirectChildText(transactionElement, "amount");
-            BigDecimal amount = new BigDecimal(amountRaw).movePointLeft(2);
-            amount = ReaderUtils.applyAccountTransactionSign(type, amount);
-            accountTransactions.add(new AccountTransaction(type, amount, date));
+    // for (Element transactionElement : transactionElements) {
+    // if (transactionElement.hasAttribute("reference"))
+    // continue;
+    // String date = ReaderUtils.getDirectChildText(transactionElement, "date");
+    // String type = ReaderUtils.getDirectChildText(transactionElement, "type");
+    // String amountRaw = ReaderUtils.getDirectChildText(transactionElement,
+    // "amount");
+    // BigDecimal amount = new BigDecimal(amountRaw).movePointLeft(2);
+    // amount = ReaderUtils.applyAccountTransactionSign(type, amount);
+    // accountTransactions.add(new AccountTransaction(type, amount, date));
+    // }
 
-            // BigDecimal shares = new BigDecimal(Long.parseLong(
-            // ReaderUtils.getDirectChildText(transactionElement, "shares")));
-
-            // Element securityElement =
-            // ReaderUtils.getDirectChildElement(transactionElement, "security");
-
-            // String securityReference = securityElement.getAttribute("reference");
-        }
-
-        return accountTransactions;
-    }
+    // return accountTransactions;
+    // }
 }

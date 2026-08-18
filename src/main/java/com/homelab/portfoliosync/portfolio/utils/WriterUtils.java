@@ -8,15 +8,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
+import com.homelab.portfoliosync.portfolio.commons.enums.ExecutionMode;
+import com.homelab.portfoliosync.portfolio.commons.enums.SyncStatus;
 import com.homelab.portfoliosync.portfolio.helpers.ActualBudgetHelper;
 import com.homelab.portfoliosync.portfolio.helpers.CurrencyConverter;
 import com.homelab.portfoliosync.portfolio.helpers.CurrencyConverterImpl;
 import com.homelab.portfoliosync.portfolio.model.Security;
 import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAccount;
 import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAccountsResponse;
-import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAdjustmentResponse;
-import com.homelab.portfoliosync.portfolio.model.enums.ExecutionMode;
-import com.homelab.portfoliosync.portfolio.model.enums.SyncStatus;
 import com.homelab.portfoliosync.portfolio.model.json.AssetsByAccount.Accounts;
 import com.homelab.portfoliosync.portfolio.model.json.AssetsByAccount.Assets;
 import com.homelab.portfoliosync.portfolio.model.json.actual_budget_review.ActualBudgetAccountSync;
@@ -42,21 +41,19 @@ public class WriterUtils {
         }
         actualBudgetSync.setMonth(YearMonth.now().minusMonths(1));
         actualBudgetSync
-                .setActualBudgetAccountSyncList(addNewActualBudgetAccountSyncRegisters(actualBudgetSyncList, assets,
+                .setActualBudgetAccountSyncList(addNewActualBudgetAccountSyncRegisters(assets,
                         actualAccountsResponse));
         actualBudgetSyncList.add(actualBudgetSync);
     }
 
-    public static List<ActualBudgetAccountSync> addNewActualBudgetAccountSyncRegisters(
-            List<ActualBudgetSync> actualBudgetSyncList, List<Security> assets,
+    public static List<ActualBudgetAccountSync> addNewActualBudgetAccountSyncRegisters(List<Security> assets,
             ActualAccountsResponse actualAccountsResponse) {
 
         List<ActualBudgetAccountSync> accountSyncList = new ArrayList<>();
         HashMap<Accounts, BigDecimal> accountValues = getValuesByAccount(assets);
 
         for (Accounts account : Accounts.values()) {
-            // Estamos aqui. hay que añadir actualAccountsResponse a los campos que faltan
-            // en el accountSync
+
             ActualAccount actualAccount = actualAccountsResponse.accounts().stream()
                     .filter(actualAccountStrm -> account.getName().equals(
                             actualAccountStrm.name()))
@@ -68,18 +65,18 @@ public class WriterUtils {
 
             BigDecimal portfolioValue = accountValues.get(account);
             BigDecimal adjustment = portfolioValue.subtract(actualBefore);
-
             ActualBudgetAccountSync accountSync = new ActualBudgetAccountSync();
             accountSync.setAccount(account.getName());
             accountSync.setActualAfter(actualBefore.add(adjustment));
             accountSync.setActualBefore(actualBefore);
             accountSync.setAdjustment(adjustment);
             accountSync.setPortfolioValue(portfolioValue);
+
             if (executionMode == ExecutionMode.PREVIEW) {
                 accountSync.setStatus(SyncStatus.PREVIEW);
             } else if (executionMode == ExecutionMode.APPLY) {
                 ActualBudgetHelper helper = new ActualBudgetHelper();
-                ActualAdjustmentResponse actualAdjustmentResponse = helper.buildAccountSync(
+                helper.buildAccountSync(
                         actualAccount.id(), portfolioValue, YearMonth.now().minusMonths(-1));
                 accountSync.setStatus(SyncStatus.APPLIED);
             }
@@ -120,9 +117,7 @@ public class WriterUtils {
 
     public static void addNewAssetMonthlySnapshot(Security asset, AssetHistory assetHistory) {
         YearMonth month = YearMonth.now().minusMonths(1);
-
         List<AssetMonthlySnapshot> snapshots = assetHistory.getAssetMonthlySnapshots();
-
         AssetMonthlySnapshot snapshot = snapshots.stream()
                 .filter(history -> Objects.equals(history.getMonth(), month))
                 .findFirst()

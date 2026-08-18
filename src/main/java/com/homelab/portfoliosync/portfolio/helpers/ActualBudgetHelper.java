@@ -6,7 +6,6 @@ import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.YearMonth;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -19,13 +18,6 @@ import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAdjustmentR
 public class ActualBudgetHelper {
 
     private static final Logger log = LoggerFactory.getLogger(ActualBudgetHelper.class);
-
-    private final Map<String, String> environment;
-
-    public ActualBudgetHelper() {
-        this.environment = EnvironmentHelper.readEnvironment(
-                Path.of(".env"));
-    }
 
     public ActualAdjustmentResponse buildAccountSync(String accountId, BigDecimal portfolioValue, YearMonth month) {
         ObjectMapper mapper = new ObjectMapper();
@@ -109,10 +101,7 @@ public class ActualBudgetHelper {
     }
 
     private void putEnvironment(ProcessBuilder processBuilder) {
-        Map<String, String> environment = EnvironmentHelper.readEnvironment(
-                Path.of(".env"));
-
-        String caCert = environment.get("ACTUAL_CA_CERT");
+        String caCert = EnvironmentHelper.readEnvironment().get("ACTUAL_CA_CERT");
 
         if (caCert == null || caCert.isBlank()) {
             throw new IllegalStateException(

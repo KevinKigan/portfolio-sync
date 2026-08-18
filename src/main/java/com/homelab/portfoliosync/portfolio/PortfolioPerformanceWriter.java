@@ -16,6 +16,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.homelab.portfoliosync.portfolio.commons.constants.GlobalConstants;
+import com.homelab.portfoliosync.portfolio.commons.constants.Messages;
+import com.homelab.portfoliosync.portfolio.helpers.EnvironmentHelper;
 import com.homelab.portfoliosync.portfolio.model.Security;
 import com.homelab.portfoliosync.portfolio.model.actual_budget.ActualAccountsResponse;
 import com.homelab.portfoliosync.portfolio.model.json.AssetsByAccount.Assets;
@@ -28,9 +31,12 @@ import com.homelab.portfoliosync.portfolio.utils.WriterUtils;
 
 public class PortfolioPerformanceWriter {
 
-    private static final String BASE_PATH = "/home/kevin/homelab/scripts/portfolio-sync/output-data/";
-    private static final String FILENAME_BY_ASSETS = "performanceByAssets.json";
-    private static final String FILENAME_GLOBAL = "performanceGlobal.json";
+    private static final String BASE_PATH = EnvironmentHelper.readEnvironment()
+            .get(GlobalConstants.PORTFOLIO_SYNC_OUTPUT_DATA_BASE_PATH);
+    private static final String FILENAME_BY_ASSETS = EnvironmentHelper.readEnvironment()
+            .get(GlobalConstants.FILENAME_BY_ASSETS);
+    private static final String FILENAME_GLOBAL = EnvironmentHelper.readEnvironment()
+            .get(GlobalConstants.FILENAME_GLOBAL);
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioPerformanceWriter.class);
 
@@ -52,13 +58,18 @@ public class PortfolioPerformanceWriter {
     public static void handleFileByAssets(List<Security> assets) {
         Path path = createIfNotExist(FILENAME_BY_ASSETS);
         writeByAssetsJson(path, assets);
-        logChanges(path, assets);
+        logChanges(path);
     }
 
+    /**
+     * Escribe el fichero json de assets individuales
+     * 
+     * @param filePath Ruta del fichero a actualizar/crear
+     * @param assets   Activos con los datos a actualizar
+     */
     private static void writeByAssetsJson(Path filePath, List<Security> assets) {
         ObjectMapper mapper = new ObjectMapper();
         mapper.findAndRegisterModules();
-
         AssetHistoryFile assetHistoryFile;
 
         try {
@@ -86,10 +97,17 @@ public class PortfolioPerformanceWriter {
             mapper.writerWithDefaultPrettyPrinter()
                     .writeValue(filePath.toFile(), assetHistoryFile);
         } catch (IOException e) {
-            throw new UncheckedIOException("Error writing asset history file", e);
+            throw new UncheckedIOException(Messages.ERROR_WRITING_ASSETS, e);
         }
     }
 
+    /**
+     * 
+     * @param filePath               Ruta del fichero a actualizar/crear
+     * @param assets                 Activos con los datos nuevos a actualizar en el
+     *                               json
+     * @param actualAccountsResponse Datos de Actual Budget a utilizar en el json
+     */
     private static void writeGeneralJson(Path filePath, List<Security> assets,
             ActualAccountsResponse actualAccountsResponse) {
         ObjectMapper mapper = new ObjectMapper();
@@ -123,12 +141,17 @@ public class PortfolioPerformanceWriter {
             mapper.writerWithDefaultPrettyPrinter()
                     .writeValue(filePath.toFile(), actualBudgetSyncFile);
         } catch (IOException e) {
-            throw new UncheckedIOException("Error writing asset history file", e);
+            throw new UncheckedIOException(Messages.ERROR_WRITING_GLOBAL, e);
         }
 
     }
 
-    private static void logChanges(Path path, List<Security> assets) {
+    /**
+     * Loggea los resultados de los ajustes por asset por consola
+     * 
+     * @param path Ruta del fichero a leer para poder loggear los datos
+     */
+    private static void logChanges(Path path) {
         ObjectMapper mapper = new ObjectMapper();
         mapper.findAndRegisterModules();
 
@@ -136,8 +159,8 @@ public class PortfolioPerformanceWriter {
 
         try {
             assetHistoryFile = mapper.readValue(path.toFile(), AssetHistoryFile.class);
-            final String EQUALS_STR = new String("=".repeat(50));
-            final String NEW_LINE = new String("\n");
+            final String EQUALS_STR = "=".repeat(50);
+            final String NEW_LINE = "\n";
             StringBuilder loggerInfo = new StringBuilder(NEW_LINE.repeat(3)).append(EQUALS_STR).append(NEW_LINE);
             BigDecimal globalPerformance = new BigDecimal(0);
             for (AssetHistory assetHistory : assetHistoryFile.getAssetHistory()) {
@@ -167,6 +190,12 @@ public class PortfolioPerformanceWriter {
 
     }
 
+    /**
+     * Crea el fichero si no existe
+     * 
+     * @param filename Nombre del fichero a crear
+     * @return Ruta del fichero creado
+     */
     private static Path createIfNotExist(String filename) {
         final String pathFile = BASE_PATH.concat(filename);
         Path path = Paths.get(pathFile);

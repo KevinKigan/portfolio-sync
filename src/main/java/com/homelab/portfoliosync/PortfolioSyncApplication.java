@@ -2,9 +2,12 @@ package com.homelab.portfoliosync;
 
 import com.homelab.portfoliosync.portfolio.PortfolioPerformanceReader;
 import com.homelab.portfoliosync.portfolio.PortfolioPerformanceWriter;
+import com.homelab.portfoliosync.portfolio.commons.constants.GlobalConstants;
+import com.homelab.portfoliosync.portfolio.commons.constants.Messages;
+import com.homelab.portfoliosync.portfolio.commons.enums.ExecutionMode;
 import com.homelab.portfoliosync.portfolio.helpers.ActualBudgetHelper;
+import com.homelab.portfoliosync.portfolio.helpers.EnvironmentHelper;
 import com.homelab.portfoliosync.portfolio.model.Security;
-import com.homelab.portfoliosync.portfolio.model.enums.ExecutionMode;
 import com.homelab.portfoliosync.portfolio.utils.WriterUtils;
 
 import org.slf4j.Logger;
@@ -21,32 +24,41 @@ import java.util.List;
 public class PortfolioSyncApplication {
 
         private static final Logger log = LoggerFactory.getLogger(PortfolioSyncApplication.class);
+        private static final String BASE_PATH = EnvironmentHelper.readEnvironment()
+                        .get(GlobalConstants.PORTFOLIO_SYNC_BASE_PATH);
+        private static final String SOURCE_PATH = BASE_PATH.concat(GlobalConstants.IMPORTS_PATH);
+        private static final String TARGET_PATH = BASE_PATH.concat(GlobalConstants.DATA_PATH);
+        private static final String FILENAME = EnvironmentHelper.readEnvironment()
+                        .get(GlobalConstants.FILENAME_INPUT);
 
-        private static final String BASE_PATH = "/home/kevin/homelab/scripts/portfolio-sync/";
-        private static final String SOURCE_PATH = BASE_PATH.concat("imports/");
-        private static final String TARGET_PATH = BASE_PATH.concat("data/");
-        private static final String FILENAME = "sync_portfolio.xml";
-
+        /**
+         * Main Method
+         */
         public static void main(String[] args) {
-                log.info("Iniciando Portfolio Sync");
+                log.info(Messages.INIT_PORTFOLIO_SYNC_PROCESS);
                 handleArgs(args);
                 copyFileToWorkspace();
 
                 Path portfolioPath = Path.of("data", FILENAME);
                 PortfolioPerformanceReader reader = new PortfolioPerformanceReader();
                 Document document = reader.read(portfolioPath);
-                log.info("XML de Portfolio Performance cargado correctamente. Elemento raíz: {}",
-                                document.getDocumentElement().getNodeName());
+                log.info(String.format(Messages.LOAD_SUCCESFULLY_XML, document.getDocumentElement().getNodeName()));
 
-                List<Security> assets = handleAssets(reader, document);
+                List<Security> assets = handleAssets(document);
                 handleFiles(assets);
 
-                log.info("Portfolio Sync finalizado");
+                log.info(Messages.END_PORTFOLIO_SYNC_PROCESS);
         }
 
+        /**
+         * En base a los argumentos de entrada de la ejecucion, trabajamos con un modo u
+         * otro
+         * 
+         * @param args Listado de argumentos de entrada
+         */
         private static void handleArgs(String[] args) {
                 for (String arg : args) {
-                        arg = arg.replaceAll("-", "");
+                        arg = arg.replaceAll(GlobalConstants.DASH, GlobalConstants.EMPTY);
                         if (ExecutionMode.PREVIEW.name().equalsIgnoreCase(arg)) {
                                 WriterUtils.executionMode = ExecutionMode.PREVIEW;
                         }
@@ -73,18 +85,26 @@ public class PortfolioSyncApplication {
          * (workspace) to use it
          */
         private static void copyFileToWorkspace() {
-                log.info("Copiando fichero de entrada: {}\nSource: {}\nTarget: {}", FILENAME, SOURCE_PATH, TARGET_PATH);
+                log.info(String.format(Messages.COPYING_INPUT_FILE, FILENAME));
                 Path sourceFilePath = Paths.get(SOURCE_PATH.concat(FILENAME));
                 Path targetFilePath = Paths.get(TARGET_PATH.concat(FILENAME));
                 try {
                         Files.copy(sourceFilePath, targetFilePath, StandardCopyOption.REPLACE_EXISTING);
-                        log.info("Fichero copiado correctamente");
+                        log.info(Messages.COPIED_INPUT_FILE);
                 } catch (IOException e) {
-                        log.error("No se ha podido copiar el fichero fuente de datos (" + FILENAME + ")", e);
+                        log.error(String.format(Messages.ERROR_COPYING_INPUT_FILE, FILENAME), e);
                 }
         }
 
-        private static List<Security> handleAssets(PortfolioPerformanceReader reader, Document document) {
+        /**
+         * Obtiene la lista de securities (activos diferentes) a partir del xml
+         * 
+         * @param reader
+         * @param document
+         * @return
+         */
+        private static List<Security> handleAssets(Document document) {
+                PortfolioPerformanceReader reader = new PortfolioPerformanceReader();
                 List<Security> securities = reader.findSecurities(document);
                 reader.addSharesBySecurity(document, securities);
                 return securities;

@@ -1,4 +1,4 @@
-package com.homelab.portfoliosync.portfolio.model.enums;
+package com.homelab.portfoliosync.portfolio.commons.enums;
 
 public enum SyncStatus {
     PREVIEW,
