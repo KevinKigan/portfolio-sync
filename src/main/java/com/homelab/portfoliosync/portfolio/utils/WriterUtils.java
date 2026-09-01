@@ -39,7 +39,7 @@ public class WriterUtils {
         } else {
             actualBudgetSyncList.remove(actualBudgetSync);
         }
-        actualBudgetSync.setMonth(YearMonth.now().minusMonths(1));
+        actualBudgetSync.setMonth(YearMonth.now()/* .minusMonths(1) */);
         actualBudgetSync
                 .setActualBudgetAccountSyncList(addNewActualBudgetAccountSyncRegisters(assets,
                         actualAccountsResponse));
@@ -77,7 +77,7 @@ public class WriterUtils {
             } else if (executionMode == ExecutionMode.APPLY) {
                 ActualBudgetHelper helper = new ActualBudgetHelper();
                 helper.buildAccountSync(
-                        actualAccount.id(), portfolioValue, YearMonth.now().minusMonths(-1));
+                        actualAccount.id(), portfolioValue, YearMonth.now()/* .minusMonths(-1) */);
                 accountSync.setStatus(SyncStatus.APPLIED);
             }
 
@@ -116,7 +116,7 @@ public class WriterUtils {
     }
 
     public static void addNewAssetMonthlySnapshot(Security asset, AssetHistory assetHistory) {
-        YearMonth month = YearMonth.now().minusMonths(1);
+        YearMonth month = YearMonth.now();// .minusMonths(1);
         List<AssetMonthlySnapshot> snapshots = assetHistory.getAssetMonthlySnapshots();
         AssetMonthlySnapshot snapshot = snapshots.stream()
                 .filter(history -> Objects.equals(history.getMonth(), month))

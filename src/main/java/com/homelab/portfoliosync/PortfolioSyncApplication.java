@@ -14,11 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 public class PortfolioSyncApplication {
@@ -37,7 +33,6 @@ public class PortfolioSyncApplication {
         public static void main(String[] args) {
                 log.info(Messages.INIT_PORTFOLIO_SYNC_PROCESS);
                 handleArgs(args);
-                copyFileToWorkspace();
 
                 Path portfolioPath = Path.of("data", FILENAME);
                 PortfolioPerformanceReader reader = new PortfolioPerformanceReader();
@@ -78,22 +73,6 @@ public class PortfolioSyncApplication {
                 ActualBudgetHelper actualHelper = new ActualBudgetHelper();
                 PortfolioPerformanceWriter.handleFileByAssets(assets);
                 PortfolioPerformanceWriter.handleGeneralFile(assets, actualHelper.readActualAccounts());
-        }
-
-        /**
-         * Copy source data of Portfolio Parformance from sourcePath to targetPath
-         * (workspace) to use it
-         */
-        private static void copyFileToWorkspace() {
-                log.info(String.format(Messages.COPYING_INPUT_FILE, FILENAME));
-                Path sourceFilePath = Paths.get(SOURCE_PATH.concat(FILENAME));
-                Path targetFilePath = Paths.get(TARGET_PATH.concat(FILENAME));
-                try {
-                        Files.copy(sourceFilePath, targetFilePath, StandardCopyOption.REPLACE_EXISTING);
-                        log.info(Messages.COPIED_INPUT_FILE);
-                } catch (IOException e) {
-                        log.error(String.format(Messages.ERROR_COPYING_INPUT_FILE, FILENAME), e);
-                }
         }
 
         /**
