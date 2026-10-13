@@ -127,7 +127,8 @@ public class PortfolioPerformanceWriter {
 
         List<ActualBudgetSync> actualBudgetSyncList = actualBudgetSyncFile.getActualBudgetSyncList();
         ActualBudgetSync actualBudgetSync = actualBudgetSyncList.stream()
-                .filter(sync -> sync.getMonth().equals(YearMonth.now()/* .minusMonths(1) */)).findFirst().orElse(null);
+                // .filter(sync -> sync.getMonth().equals(YearMonth.now().minusMonths(1))).findFirst().orElse(null);
+                .filter(sync -> sync.getMonth().equals(YearMonth.now())).findFirst().orElse(null);
 
         if (actualBudgetSync != null) {
             // Existe datos del mes actual (estamos reejecutando el script este mes)
