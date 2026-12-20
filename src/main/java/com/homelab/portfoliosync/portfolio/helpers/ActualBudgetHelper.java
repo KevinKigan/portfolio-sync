@@ -23,7 +23,6 @@ public class ActualBudgetHelper {
         ObjectMapper mapper = new ObjectMapper();
         mapper.findAndRegisterModules();
         ActualAdjustmentResponse response = null;
-        log.info("El mes con el que estamos trabajando es: ", month.toString());
         ProcessBuilder processBuilder = new ProcessBuilder("node", "index.js", "apply-adjustment", accountId,
                 portfolioValue.toPlainString(), month.toString());
         putEnvironment(processBuilder);
