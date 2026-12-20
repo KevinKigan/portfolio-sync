@@ -195,6 +195,8 @@ async function applyAdjustment(accountId, portfolioValue, month) {
 
   let operation;
 
+  console.log("El mes con el que estamos trabajando en index.js es: ", month);
+
   if (previousAdjustment) {
     /*
      * Modificamos SIEMPRE la misma transacción.
